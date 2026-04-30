@@ -239,6 +239,115 @@
             filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
         }
 
+        /* ── FINALE OVERLAY ────────────────────────────── */
+        .finale-overlay {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            z-index: 3000;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        .finale-overlay.active {
+            display: flex;
+        }
+
+        .congratulations-row {
+            display: flex;
+            white-space: nowrap;
+            margin: 16px 0;
+            animation: scrollAcross 4s linear infinite;
+        }
+        .congratulations-row.reverse {
+            animation-direction: reverse;
+        }
+        .congrats-letter {
+            font-size: clamp(1.5rem, 6vw, 3rem);
+            font-weight: 900;
+            display: inline-block;
+            margin: 0 3px;
+            animation: popLetter 0.4s infinite alternate ease-in-out;
+        }
+        @keyframes scrollAcross {
+            0% { transform: translateX(80vw); }
+            100% { transform: translateX(-80vw); }
+        }
+        @keyframes popLetter {
+            from { transform: scale(1); }
+            to { transform: scale(1.3); }
+        }
+
+        .winner-name-display {
+            font-size: clamp(2.5rem, 10vw, 5rem);
+            font-weight: 900;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 4px;
+            margin: 24px 0;
+            text-shadow: 0 0 30px rgba(255,255,255,0.5);
+        }
+        .winner-letter {
+            display: inline-block;
+            animation: winnerLetterBounce 1s infinite alternate ease-in-out;
+        }
+        @keyframes winnerLetterBounce {
+            0% { transform: translateY(0) rotate(0deg); }
+            100% { transform: translateY(-15px) rotate(5deg); }
+        }
+
+        .winner-subtitle {
+            font-size: 1.2em;
+            color: #aaa;
+            margin-bottom: 20px;
+        }
+
+        .score-final {
+            font-size: 1.5em;
+            color: var(--green);
+            font-weight: 700;
+            margin-bottom: 32px;
+        }
+
+        .play-again-buttons {
+            display: flex;
+            gap: 20px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+            pointer-events: none;
+        }
+        .play-again-buttons.visible {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+        .btn-finale {
+            padding: 16px 36px;
+            border-radius: var(--radius);
+            border: none;
+            font-weight: 800;
+            font-size: 1.1em;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: transform 0.15s, background 0.3s;
+        }
+        .btn-finale:active {
+            transform: scale(0.95);
+        }
+        .btn-yes {
+            background: var(--green);
+            color: #fff;
+        }
+        .btn-no {
+            background: #555;
+            color: #fff;
+        }
+
         /* Modals */
         .modal {
             display: none;
@@ -311,6 +420,20 @@
         <div class="intro-row" id="introRow1"></div>
         <div class="intro-row" id="introRow2"></div>
         <div class="flash-categories" id="flashCategories"></div>
+    </div>
+
+    <!-- Finale Overlay -->
+    <div class="finale-overlay" id="finaleOverlay">
+        <div class="congratulations-row" id="congratsRow1"></div>
+        <div class="congratulations-row reverse" id="congratsRow2"></div>
+        <div class="congratulations-row" id="congratsRow3"></div>
+        <div class="winner-name-display" id="winnerNameDisplay"></div>
+        <div class="winner-subtitle" id="winnerSubtitle"></div>
+        <div class="score-final" id="scoreFinal"></div>
+        <div class="play-again-buttons" id="playAgainButtons">
+            <button class="btn-finale btn-yes" id="btnPlayAgain">Yes, Play Again</button>
+            <button class="btn-finale btn-no" id="btnStay">No, Stay Here</button>
+        </div>
     </div>
 
     <!-- Setup Modal (replaces prompt()) -->
@@ -396,12 +519,14 @@
         // ── Configuration ──────────────────────────────────
         const CATEGORIES = ["1950s-1970s", "1980s", "1990s", "2000s", "2010s", "2020s", "Host's Choice"];
         const SLICE_COLORS = ['#e6194B', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4'];
+        const CONGRATS_COLORS = ['#e6194B', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#1DB954', '#FF6B6B', '#FFD93D'];
         const MODES = ["KARAOKE", "NAME THAT SONG", "KARAOKE", "NAME THAT SONG", "KARAOKE", "NAME THAT SONG"];
         const MODE_COLORS = ["#1DB954", "#3498db", "#1DB954", "#3498db", "#1DB954", "#3498db"];
         const TOTAL_ROUNDS = 5;
-        const TOTAL_TURNS = TOTAL_ROUNDS * 2; // 10 turns
+        const TOTAL_TURNS = TOTAL_ROUNDS * 2;
         const TURN_TIME = 90;
         const INTRO_DURATION = 4500;
+        const PLAY_AGAIN_DELAY = 60000; // 1 minute before showing play-again buttons
 
         // ── DOM Cache ──────────────────────────────────────
         const $ = (sel) => document.querySelector(sel);
@@ -412,6 +537,16 @@
             introRow1: $('#introRow1'),
             introRow2: $('#introRow2'),
             flashCategories: $('#flashCategories'),
+            finaleOverlay: $('#finaleOverlay'),
+            congratsRow1: $('#congratsRow1'),
+            congratsRow2: $('#congratsRow2'),
+            congratsRow3: $('#congratsRow3'),
+            winnerNameDisplay: $('#winnerNameDisplay'),
+            winnerSubtitle: $('#winnerSubtitle'),
+            scoreFinal: $('#scoreFinal'),
+            playAgainButtons: $('#playAgainButtons'),
+            btnPlayAgain: $('#btnPlayAgain'),
+            btnStay: $('#btnStay'),
             setupModal: $('#setupModal'),
             team1Input: $('#team1Input'),
             team2Input: $('#team2Input'),
@@ -450,6 +585,7 @@
             countdownInterval: null,
             timerSeconds: TURN_TIME,
             isSpinning: false,
+            finaleTimer: null,
         };
 
         // ── Utilities ─────────────────────────────────────
@@ -480,7 +616,6 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             for (let i = 0; i < numSlices; i++) {
-                // Draw slice
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.arc(cx, cy, radius, i * angle, (i + 1) * angle);
@@ -490,7 +625,6 @@
                 ctx.lineWidth = 2;
                 ctx.stroke();
 
-                // Draw text
                 ctx.save();
                 ctx.translate(cx, cy);
                 ctx.rotate(i * angle + angle / 2);
@@ -529,7 +663,6 @@
         function spinWheel(canvas, slices, rotationRef) {
             const prize = Math.floor(Math.random() * slices.length);
             const sliceDeg = 360 / slices.length;
-            // Align slice center to 12 o'clock (270°)
             const stopAngle = 270 - (prize * sliceDeg) - (sliceDeg / 2);
             const fullSpins = 360 * 5;
             const newRotation = rotationRef.val + fullSpins + (stopAngle - (rotationRef.val % 360));
@@ -548,7 +681,7 @@
             dom.modeDisplay.textContent = 'SPINNING...';
             dom.modeDisplay.style.color = 'var(--blue)';
 
-            const { prize, duration } = spinWheel(dom.catCanvas, CATEGORIES, catRotationRef);
+            const { duration } = spinWheel(dom.catCanvas, CATEGORIES, catRotationRef);
 
             setTimeout(() => {
                 showModal(dom.modeModal);
@@ -559,7 +692,6 @@
         function spinModeWheel() {
             dom.modeSpinBtn.style.display = 'none';
             const { prize } = spinWheel(dom.modeCanvas, MODES, modeRotationRef);
-            // Show result after spin + brief pause
             setTimeout(() => finalizeMode(prize), 4500 + 1000);
         }
 
@@ -599,16 +731,13 @@
         }
 
         function recordScore(points) {
-            // Add to current team
             const teamIndex = state.currentTeam - 1;
             state.scores[teamIndex] += points;
             dom.score1.textContent = state.scores[0];
             dom.score2.textContent = state.scores[1];
 
-            // Switch team
             state.currentTeam = state.currentTeam === 1 ? 2 : 1;
 
-            // Reset UI
             hideModals();
             dom.timer.textContent = formatTime(TURN_TIME);
             dom.spinBtn.style.display = 'inline-block';
@@ -617,11 +746,9 @@
             dom.modeDisplay.textContent = 'SPIN TO START';
             dom.modeDisplay.style.color = 'var(--blue)';
 
-            // Toggle active team visual
             dom.scoreCard1.classList.toggle('active');
             dom.scoreCard2.classList.toggle('active');
 
-            // Update turn
             state.turnCount++;
             if (state.turnCount >= TOTAL_TURNS) {
                 endGame();
@@ -638,30 +765,142 @@
             dom.teamBanner.textContent = `${name.toUpperCase()}'S TURN`;
         }
 
-        function endGame() {
-            clearInterval(state.countdownInterval);
-            const winner = state.scores[0] > state.scores[1] ? state.team1Name :
-                          state.scores[1] > state.scores[0] ? state.team2Name : 'No one';
-            const msg = state.scores[0] === state.scores[1]
-                ? `It's a tie! Both teams scored ${state.scores[0]}!`
-                : `${winner} wins!\n${state.team1Name}: ${state.scores[0]} | ${state.team2Name}: ${state.scores[1]}`;
+        // ── Finale ─────────────────────────────────────────
+        function buildCongratulationsRows() {
+            const text = 'CONGRATULATIONS';
+            const rows = [dom.congratsRow1, dom.congratsRow2, dom.congratsRow3];
 
-            // Celebration confetti for winner
-            if (typeof confetti === 'function') {
-                confetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
-                setTimeout(() => confetti({ particleCount: 100, spread: 120, origin: { y: 0.5, x: 0.3 } }), 300);
-                setTimeout(() => confetti({ particleCount: 100, spread: 120, origin: { y: 0.5, x: 0.7 } }), 600);
-            }
-
-            setTimeout(() => {
-                alert(`GAME OVER!\n\n${msg}`);
-                location.reload();
-            }, 1500);
+            rows.forEach(row => {
+                row.innerHTML = '';
+                for (let i = 0; i < 3; i++) {
+                    text.split('').forEach((char, idx) => {
+                        const span = document.createElement('span');
+                        span.className = 'congrats-letter';
+                        span.textContent = char;
+                        span.style.color = CONGRATS_COLORS[(idx + i * 3) % CONGRATS_COLORS.length];
+                        span.style.animationDelay = `${idx * 0.05}s`;
+                        row.appendChild(span);
+                    });
+                    // Add spacer between repetitions
+                    const spacer = document.createElement('span');
+                    spacer.style.width = '40px';
+                    spacer.style.display = 'inline-block';
+                    row.appendChild(spacer);
+                }
+            });
         }
 
-        function earlyStop() {
-            if (state.isSpinning) return;
-            triggerScoring();
+        function buildWinnerName(name) {
+            dom.winnerNameDisplay.innerHTML = '';
+            name.toUpperCase().split('').forEach((char, i) => {
+                const span = document.createElement('span');
+                span.className = 'winner-letter';
+                span.textContent = char;
+                span.style.color = CONGRATS_COLORS[i % CONGRATS_COLORS.length];
+                span.style.animationDelay = `${i * 0.08}s`;
+                dom.winnerNameDisplay.appendChild(span);
+            });
+        }
+
+        function launchConfetti() {
+            if (typeof confetti !== 'function') return;
+
+            // Multi-burst over several seconds
+            const bursts = [
+                { delay: 0, particleCount: 120, spread: 80, origin: { y: 0.6 } },
+                { delay: 400, particleCount: 100, spread: 100, origin: { y: 0.5, x: 0.3 } },
+                { delay: 800, particleCount: 100, spread: 100, origin: { y: 0.5, x: 0.7 } },
+                { delay: 1200, particleCount: 150, spread: 120, origin: { y: 0.4 } },
+                { delay: 1800, particleCount: 80, spread: 60, origin: { y: 0.6, x: 0.2 } },
+                { delay: 2200, particleCount: 80, spread: 60, origin: { y: 0.6, x: 0.8 } },
+                { delay: 2800, particleCount: 200, spread: 150, origin: { y: 0.5 } },
+            ];
+
+            bursts.forEach(({ delay, ...opts }) => {
+                setTimeout(() => confetti(opts), delay);
+            });
+
+            // Extra burst every 8 seconds while finale is showing
+            const ongoingConfetti = setInterval(() => {
+                if (dom.finaleOverlay.classList.contains('active')) {
+                    confetti({ particleCount: 60, spread: 70, origin: { y: 0.6, x: Math.random() } });
+                } else {
+                    clearInterval(ongoingConfetti);
+                }
+            }, 8000);
+        }
+
+        function endGame() {
+            clearInterval(state.countdownInterval);
+            dom.gameContainer.classList.remove('active');
+            hideModals();
+
+            const winner = state.scores[0] > state.scores[1] ? state.team1Name :
+                          state.scores[1] > state.scores[0] ? state.team2Name : null;
+            const isTie = state.scores[0] === state.scores[1];
+
+            // Build finale content
+            buildCongratulationsRows();
+
+            if (isTie) {
+                buildWinnerName('TIE');
+                dom.winnerSubtitle.textContent = 'Both teams scored equally!';
+            } else {
+                buildWinnerName(winner);
+                dom.winnerSubtitle.textContent = 'is the Karaoke Roulette Champion!';
+            }
+
+            dom.scoreFinal.textContent = `${state.team1Name}: ${state.scores[0]} | ${state.team2Name}: ${state.scores[1]}`;
+
+            // Show finale overlay
+            dom.finaleOverlay.classList.add('active');
+
+            // Hide play-again buttons initially
+            dom.playAgainButtons.classList.remove('visible');
+
+            // Launch confetti
+            launchConfetti();
+
+            // Show play-again buttons after delay
+            state.finaleTimer = setTimeout(() => {
+                dom.playAgainButtons.classList.add('visible');
+            }, PLAY_AGAIN_DELAY);
+        }
+
+        function playAgain() {
+            clearTimeout(state.finaleTimer);
+            dom.finaleOverlay.classList.remove('active');
+            // Reset state
+            state.scores = [0, 0];
+            state.turnCount = 0;
+            state.currentTeam = 1;
+            state.activeMode = '';
+            state.isSpinning = false;
+            state.catRotation = 0;
+            state.modeRotation = 0;
+            catRotationRef.val = 0;
+            modeRotationRef.val = 0;
+            clearInterval(state.countdownInterval);
+            dom.score1.textContent = '0';
+            dom.score2.textContent = '0';
+            dom.timer.textContent = formatTime(TURN_TIME);
+            dom.spinBtn.style.display = 'inline-block';
+            dom.spinBtn.disabled = false;
+            dom.stopBtn.style.display = 'none';
+            dom.modeDisplay.textContent = 'SPIN TO START';
+            dom.modeDisplay.style.color = 'var(--blue)';
+            dom.scoreCard1.classList.add('active');
+            dom.scoreCard2.classList.remove('active');
+            dom.roundIndicator.textContent = `Round 1 of ${TOTAL_ROUNDS}`;
+            dom.catCanvas.style.transform = 'rotate(0deg)';
+            dom.modeCanvas.style.transform = 'rotate(0deg)';
+            dom.gameContainer.classList.add('active');
+            updateBanner();
+        }
+
+        function stayOnFinale() {
+            // Just hide the buttons again, keep the fanfare going
+            dom.playAgainButtons.classList.remove('visible');
         }
 
         // ── Intro Sequence ────────────────────────────────
@@ -713,7 +952,6 @@
 
         // ── Event Listeners ───────────────────────────────
         dom.startGameBtn.addEventListener('click', startGame);
-        // Allow Enter key on inputs
         dom.team2Input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') startGame();
         });
@@ -722,13 +960,21 @@
         dom.stopBtn.addEventListener('click', earlyStop);
         dom.modeSpinBtn.addEventListener('click', spinModeWheel);
 
-        // Score buttons
+        function earlyStop() {
+            if (state.isSpinning) return;
+            triggerScoring();
+        }
+
         dom.karaokeScoreModal.querySelectorAll('[data-points]').forEach(btn => {
             btn.addEventListener('click', () => recordScore(parseInt(btn.dataset.points)));
         });
         dom.guessScoreModal.querySelectorAll('[data-points]').forEach(btn => {
             btn.addEventListener('click', () => recordScore(parseInt(btn.dataset.points)));
         });
+
+        // Finale buttons
+        dom.btnPlayAgain.addEventListener('click', playAgain);
+        dom.btnStay.addEventListener('click', stayOnFinale);
 
         // ── Boot ──────────────────────────────────────────
         buildIntro();
